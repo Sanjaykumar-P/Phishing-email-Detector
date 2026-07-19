@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phishing Email Detection Dashboard</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --border:#e5e9f0; --text:#1a2233; --muted:#6b7686;
+    --accent:#2f6df6; --accent-light:#eaf1ff;
+    --safe:#1aa15b; --safe-bg:#e7f8ee;
+    --danger:#e0334f; --danger-bg:#fdeaed;
+    --warn:#e08e00; --warn-bg:#fff6e5;
+    --radius:14px;
+    --shadow:0 1px 3px rgba(20,30,60,.06), 0 8px 24px rgba(20,30,60,.05);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:'Segoe UI', Roboto, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    line-height:1.5;
+  }
+  .wrap{max-width:1100px; margin:0 auto; padding:28px 20px 80px;}
+  header.top{display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; flex-wrap:wrap; gap:12px;}
+  .brand{display:flex; align-items:center; gap:12px;}
+  .brand .logo{
+    width:42px; height:42px; border-radius:12px; background:linear-gradient(135deg,#2f6df6,#6aa2ff);
+    display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px; font-weight:700;
+  }
+  .brand h1{font-size:19px; margin:0;}
+  .brand p{margin:0; color:var(--muted); font-size:13px;}
+  .badge-model{
+    background:var(--accent-light); color:var(--accent); font-size:12.5px; font-weight:600;
+    padding:6px 12px; border-radius:20px;
+  }
+
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:24px; margin-bottom:22px;
+  }
+  .card h2{font-size:16px; margin:0 0 4px;}
+  .card .sub{color:var(--muted); font-size:13px; margin:0 0 18px;}
+
+  /* Upload area */
+  .dropzone{
+    border:2px dashed #c9d4e5; border-radius:12px; padding:32px 20px; text-align:center;
+    cursor:pointer; transition:.15s; background:#fbfcfe;
+  }
+  .dropzone.dragover{ border-color:var(--accent); background:var(--accent-light); }
+  .dropzone svg{ opacity:.55; margin-bottom:8px; }
+  .dropzone .dz-title{font-weight:600; font-size:15px;}
+  .dropzone .dz-sub{color:var(--muted); font-size:13px; margin-top:4px;}
+  #fileInput{display:none;}
+  .file-chip{
+    display:inline-flex; align-items:center; gap:8px; background:var(--accent-light); color:var(--accent);
+    padding:6px 12px; border-radius:20px; font-size:13.5px; font-weight:600; margin-top:14px;
+  }
+  .actions{display:flex; gap:12px; margin-top:18px; align-items:center; flex-wrap:wrap;}
+  button.primary{
+    background:var(--accent); color:#fff; border:none; padding:11px 22px; border-radius:10px;
+    font-size:14.5px; font-weight:600; cursor:pointer; transition:.15s;
+  }
+  button.primary:disabled{ background:#a9bde8; cursor:not-allowed; }
+  button.primary:hover:not(:disabled){ background:#1f57d6; }
+  button.ghost{
+    background:transparent; color:var(--muted); border:1px solid var(--border); padding:10px 18px;
+    border-radius:10px; font-size:14px; cursor:pointer;
+  }
+  .spinner{
+    width:16px; height:16px; border:2px solid rgba(255,255,255,.5); border-top-color:#fff; border-radius:50%;
+    animation:spin .7s linear infinite; display:inline-block; vertical-align:-3px; margin-right:8px;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .error-box{
+    background:var(--danger-bg); color:var(--danger); border:1px solid #f4c6cf; padding:12px 16px;
+    border-radius:10px; font-size:13.5px; margin-top:14px; display:none;
+  }
+
+  /* Verdict banner */
+  .verdict-banner{
+    display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+    padding:20px 24px; border-radius:var(--radius); margin-bottom:22px; border:1px solid transparent;
+  }
+  .verdict-banner.phishing{ background:var(--danger-bg); border-color:#f4c6cf; }
+  .verdict-banner.safe{ background:var(--safe-bg); border-color:#bfe9d1; }
+  .verdict-left{display:flex; align-items:center; gap:14px;}
+  .verdict-icon{
+    width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:26px; color:#fff; flex-shrink:0;
+  }
+  .verdict-banner.phishing .verdict-icon{ background:var(--danger); }
+  .verdict-banner.safe .verdict-icon{ background:var(--safe); }
+  .verdict-title{font-size:20px; font-weight:800; margin:0;}
+  .verdict-banner.phishing .verdict-title{ color:var(--danger); }
+  .verdict-banner.safe .verdict-title{ color:var(--safe); }
+  .verdict-sub{margin:2px 0 0; color:var(--text); font-size:13.5px; opacity:.85;}
+  .prob-ring{ text-align:right; }
+  .prob-num{font-size:26px; font-weight:800;}
+  .prob-label{font-size:12px; color:var(--muted);}
+
+  table.report{width:100%; border-collapse:collapse; font-size:14px;}
+  table.report tr{border-bottom:1px solid var(--border);}
+  table.report tr:last-child{border-bottom:none;}
+  table.report td{padding:11px 8px; vertical-align:top;}
+  table.report td.k{color:var(--muted); width:220px; font-weight:600; white-space:nowrap;}
+  table.report td.v{font-weight:500; word-break:break-word;}
+  .pill{display:inline-flex; align-items:center; gap:6px; padding:3px 11px; border-radius:20px; font-size:12.5px; font-weight:700;}
+  .pill.pass{background:var(--safe-bg); color:var(--safe);}
+  .pill.fail{background:var(--danger-bg); color:var(--danger);}
+  .pill.warn{background:var(--warn-bg); color:var(--warn);}
+
+  .url-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px;}
+  .url-item{
+    display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px;
+    border-radius:10px; background:#fbfcfe; border:1px solid var(--border); font-size:13px; flex-wrap:wrap;
+  }
+  .url-item.risky{background:var(--danger-bg); border-color:#f4c6cf;}
+  .url-text{word-break:break-all; font-family:Consolas, monospace; font-size:12.5px; flex:1; min-width:220px;}
+  .url-flags{display:flex; gap:6px; flex-wrap:wrap;}
+  .flag{font-size:11px; font-weight:700; padding:2px 8px; border-radius:8px; background:#eef1f6; color:var(--muted);}
+  .flag.bad{background:var(--danger-bg); color:var(--danger);}
+  .flag.good{background:var(--safe-bg); color:var(--safe);}
+
+  .reasons{margin:0; padding-left:18px;}
+  .reasons li{margin-bottom:6px; font-size:13.5px;}
+
+  .metrics-row{display:flex; gap:14px; flex-wrap:wrap;}
+  .metric-box{
+    flex:1; min-width:150px; background:#fbfcfe; border:1px solid var(--border); border-radius:12px;
+    padding:16px; text-align:center;
+  }
+  .metric-box .num{font-size:24px; font-weight:800; color:var(--accent);}
+  .metric-box .lbl{font-size:12.5px; color:var(--muted); margin-top:2px;}
+
+  .awareness-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px;}
+  .aw-item{background:#fbfcfe; border:1px solid var(--border); border-radius:12px; padding:16px;}
+  .aw-item h3{font-size:14.5px; margin:0 0 6px;}
+  .aw-item p{font-size:13px; color:var(--muted); margin:0;}
+  .steps{margin:0; padding-left:20px;}
+  .steps li{font-size:13.5px; margin-bottom:8px;}
+  a.link{color:var(--accent); text-decoration:none; font-weight:600;}
+  a.link:hover{text-decoration:underline;}
+  .hidden{display:none;}
+  footer{text-align:center; color:var(--muted); font-size:12.5px; margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">🛡</div>
+      <div>
+        <h1>Phishing Email Detection Dashboard</h1>
+        <p>Upload an .eml file to analyze it with the trained ML model</p>
+      </div>
+    </div>
+    <span class="badge-model" id="modelBadge">Model status: checking...</span>
+  </header>
+
+  <!-- Upload card -->
+  <div class="card">
+    <h2>1. Upload email</h2>
+    <p class="sub">Export any suspicious email as a <strong>.eml</strong> file (in Gmail: "Show original" → Download; in Outlook: drag the email to your desktop) and upload it below.</p>
+
+    <div class="dropzone" id="dropzone">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2f6df6" stroke-width="1.6"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+      <div class="dz-title">Click to browse or drag & drop your .eml file here</div>
+      <div class="dz-sub">Only .eml files are supported · max 10MB</div>
+      <input type="file" id="fileInput" accept=".eml,message/rfc822" />
+      <div id="fileChip"></div>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="analyzeBtn" disabled>Analyze Email</button>
+      <button class="ghost" id="resetBtn">Clear</button>
+    </div>
+    <div class="error-box" id="errorBox"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results" class="hidden">
+
+    <div class="verdict-banner" id="verdictBanner">
+      <div class="verdict-left">
+        <div class="verdict-icon" id="verdictIcon">!</div>
+        <div>
+          <p class="verdict-title" id="verdictTitle">—</p>
+          <p class="verdict-sub" id="verdictSub">—</p>
+        </div>
+      </div>
+      <div class="prob-ring">
+        <div class="prob-num" id="probNum">0%</div>
+        <div class="prob-label">phishing probability</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Email Details</h2>
+      <p class="sub">Sender, routing, and authentication information extracted directly from the email headers.</p>
+      <table class="report" id="detailsTable"></table>
+    </div>
+
+    <div class="card">
+      <h2>URL Analysis</h2>
+      <p class="sub">Every link found in the email body, checked for common phishing tricks.</p>
+      <ul class="url-list" id="urlList"></ul>
+      <p class="sub" id="noUrlsMsg" style="display:none;">No URLs were found in this email.</p>
+    </div>
+
+    <div class="card">
+      <h2>Why this verdict?</h2>
+      <ul class="reasons" id="reasonsList"></ul>
+    </div>
+
+  </div>
+
+  <!-- Model performance -->
+  <div class="card">
+    <h2>2. Model Performance</h2>
+    <p class="sub">Metrics from the trained scikit-learn RandomForest model, evaluated on a held-out test set.</p>
+    <div class="metrics-row" id="metricsRow">
+      <div class="metric-box"><div class="num" id="mAcc">—</div><div class="lbl">Accuracy</div></div>
+      <div class="metric-box"><div class="num" id="mAuc">—</div><div class="lbl">ROC AUC</div></div>
+      <div class="metric-box"><div class="num" id="mTrain">—</div><div class="lbl">Training samples</div></div>
+      <div class="metric-box"><div class="num" id="mTest">—</div><div class="lbl">Test samples</div></div>
+    </div>
+  </div>
+
+  <!-- Awareness -->
+  <div class="card">
+    <h2>3. Phishing Awareness — How to Protect Yourself</h2>
+    <p class="sub"><strong>What is phishing?</strong> Phishing is a social-engineering attack where someone impersonates a
+    trusted sender (a bank, your IT team, a delivery company) to trick you into clicking a malicious link, downloading
+    malware, or handing over credentials, OTPs, or payment details.</p>
+
+    <div class="awareness-grid">
+      <div class="aw-item">
+        <h3>🚩 Urgency & threats</h3>
+        <p>"Your account will be suspended in 24 hours" — real organizations rarely demand instant action under threat.</p>
+      </div>
+      <div class="aw-item">
+        <h3>🔗 Mismatched or odd URLs</h3>
+        <p>Hover before clicking. Watch for lookalike domains (amaz0n.com), raw IP addresses, URL shorteners, or an "@" hiding the real destination.</p>
+      </div>
+      <div class="aw-item">
+        <h3>🔒 HTTP instead of HTTPS</h3>
+        <p>Legitimate login pages almost always use HTTPS. A plain HTTP link asking for credentials is a major red flag.</p>
+      </div>
+      <div class="aw-item">
+        <h3>👤 Generic greetings</h3>
+        <p>"Dear Customer" instead of your real name often means the sender doesn't actually know you — a sign of a mass phishing blast.</p>
+      </div>
+      <div class="aw-item">
+        <h3>✅ Authentication failures</h3>
+        <p>SPF, DKIM, and DMARC are email standards that verify a message really came from the domain it claims. A fail or missing result is suspicious.</p>
+      </div>
+      <div class="aw-item">
+        <h3>📎 Unexpected attachments</h3>
+        <p>Be cautious of .zip, .exe, .js, or macro-enabled Office files you weren't expecting — even from known contacts (their account may be compromised).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4. How to check a sender's IP address on VirusTotal</h2>
+    <p class="sub">VirusTotal lets you check if an IP address or domain has been reported for malicious activity, for free.</p>
+    <ol class="steps">
+      <li>Find the sender's originating IP — in this dashboard, it's shown in the <em>Network Origin IP</em> row after analyzing an email (it's pulled from the email's <code>Received</code> headers).</li>
+      <li>Go to <a class="link" href="https://www.virustotal.com/gui/home/search" target="_blank" rel="noopener">virustotal.com</a> and paste the IP address into the search bar.</li>
+      <li>Check the <strong>Detection</strong> tab — this shows how many security vendors flag the IP as malicious, phishing, or spam-related.</li>
+      <li>Check the <strong>Relations</strong> tab to see other domains hosted on or communicating with that IP — useful for spotting phishing infrastructure.</li>
+      <li>A high detection count, or an IP linked to known malicious domains, is a strong signal the email is not legitimate — treat it as phishing even if other signals look borderline.</li>
+      <li>You can do the same for suspicious URLs directly: paste the full link into VirusTotal instead of just the IP.</li>
+    </ol>
+  </div>
+
+  <footer>Educational project · Built with scikit-learn + Flask · Always verify suspicious emails through a second channel (call the company directly) before acting on them.</footer>
+</div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileChip = document.getElementById('fileChip');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const resetBtn = document.getElementById('resetBtn');
+const errorBox = document.getElementById('errorBox');
+const results = document.getElementById('results');
+let selectedFile = null;
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+function handleFile(file){
+  selectedFile = file;
+  fileChip.innerHTML = `<span class="file-chip">📄 ${file.name}</span>`;
+  analyzeBtn.disabled = false;
+  errorBox.style.display = 'none';
+}
+
+resetBtn.addEventListener('click', () => {
+  selectedFile = null; fileInput.value = ''; fileChip.innerHTML = '';
+  analyzeBtn.disabled = true; results.classList.add('hidden'); errorBox.style.display='none';
+});
+
+analyzeBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+  analyzeBtn.disabled = true;
+  analyzeBtn.innerHTML = '<span class="spinner"></span> Analyzing...';
+  errorBox.style.display = 'none';
+
+  const formData = new FormData();
+  formData.append('emlfile', selectedFile);
+
+  try {
+    const resp = await fetch('/api/analyze', { method: 'POST', body: formData });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Analysis failed');
+    renderResults(data);
+  } catch (err) {
+    errorBox.textContent = 'Error: ' + err.message;
+    errorBox.style.display = 'block';
+  } finally {
+    analyzeBtn.disabled = false;
+    analyzeBtn.innerHTML = 'Analyze Email';
+  }
+});
+
+function pill(status, label){
+  const cls = status === 'pass' ? 'pass' : (status === 'none' ? 'warn' : 'fail');
+  return `<span class="pill ${cls}">${label}</span>`;
+}
+
+function renderResults(data){
+  results.classList.remove('hidden');
+  const banner = document.getElementById('verdictBanner');
+  const icon = document.getElementById('verdictIcon');
+  const title = document.getElementById('verdictTitle');
+  const sub = document.getElementById('verdictSub');
+  const probNum = document.getElementById('probNum');
+
+  const isPhishing = data.verdict === 'phishing';
+  banner.className = 'verdict-banner ' + (isPhishing ? 'phishing' : 'safe');
+  icon.textContent = isPhishing ? '⚠' : '✓';
+  title.textContent = isPhishing ? 'PHISHING DETECTED' : 'EMAIL LOOKS SAFE';
+  sub.textContent = isPhishing
+    ? 'This email shows strong signs of a phishing attempt. Do not click any links or reply.'
+    : 'No strong phishing indicators were found based on content and URL analysis.';
+  probNum.textContent = data.phishing_probability + '%';
+  probNum.style.color = isPhishing ? 'var(--danger)' : 'var(--safe)';
+
+  const e = data.email, auth = data.authentication, net = data.network, urg = data.urgency;
+  const rows = [
+    ['Sender (display name)', e.sender_display_name || '—'],
+    ['Sender address', e.from_header_raw || '—'],
+    ['Sender domain', e.sender_domain || '—'],
+    ['To', e.to || '—'],
+    ['Date / time received', e.date || '—'],
+    ['Subject', e.subject || '—'],
+    ['Username mentioned in email', e.mentioned_username || 'Not detected'],
+    ['Attachments present', e.attachments_present ? 'Yes ⚠️' : 'No'],
+    ['SPF', pill(auth.spf, auth.spf.toUpperCase())],
+    ['DKIM', pill(auth.dkim, auth.dkim.toUpperCase())],
+    ['DMARC', pill(auth.dmarc, auth.dmarc.toUpperCase())],
+    ['Domain authorized to send?', auth.domain_authorized ? pill('pass','AUTHORIZED') : pill('fail','NOT AUTHORIZED')],
+    ['Network origin IP (from headers)', net.source_ip],
+    ['Check this IP on VirusTotal', `<a class="link" href="${net.virustotal_check_url}" target="_blank" rel="noopener">Open VirusTotal →</a>`],
+    ['Urgency / threat language detected', urg.detected ? pill('fail', 'YES: ' + (urg.matched_phrases[0]||'')) : pill('pass','NO')],
+    ['Message preview', `<div style="font-size:12.5px;color:var(--muted);white-space:pre-wrap;max-height:120px;overflow:auto;">${escapeHtml(data.body_preview)}</div>`],
+  ];
+  document.getElementById('detailsTable').innerHTML = rows.map(([k,v]) =>
+    `<tr><td class="k">${k}</td><td class="v">${v}</td></tr>`).join('');
+
+  const urlList = document.getElementById('urlList');
+  const noUrlsMsg = document.getElementById('noUrlsMsg');
+  if (!data.urls.length){
+    urlList.innerHTML = ''; noUrlsMsg.style.display='block';
+  } else {
+    noUrlsMsg.style.display='none';
+    urlList.innerHTML = data.urls.map(u => {
+      const flags = [];
+      flags.push(u.https ? `<span class="flag good">HTTPS</span>` : `<span class="flag bad">HTTP</span>`);
+      if (u.ip_as_host) flags.push(`<span class="flag bad">RAW IP HOST</span>`);
+      if (u.shortener) flags.push(`<span class="flag bad">SHORTENER</span>`);
+      if (u.at_symbol_trick) flags.push(`<span class="flag bad">@ TRICK</span>`);
+      if (u.many_subdomains) flags.push(`<span class="flag bad">MANY SUBDOMAINS</span>`);
+      return `<li class="url-item ${u.suspicious ? 'risky' : ''}">
+                <span class="url-text">${escapeHtml(u.url)}</span>
+                <span class="url-flags">${flags.join('')}</span>
+              </li>`;
+    }).join('');
+  }
+
+  document.getElementById('reasonsList').innerHTML =
+    data.reasons.map(r => `<li>${escapeHtml(r)}</li>`).join('');
+
+  results.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div'); d.textContent = str || ''; return d.innerHTML;
+}
+
+// Load model metrics on page load
+async function loadMetrics(){
+  try{
+    const resp = await fetch('/api/metrics');
+    const m = await resp.json();
+    if (m.accuracy !== undefined){
+      document.getElementById('mAcc').textContent = (m.accuracy*100).toFixed(1) + '%';
+      document.getElementById('mAuc').textContent = (m.roc_auc*100).toFixed(1) + '%';
+      document.getElementById('mTrain').textContent = m.n_train;
+      document.getElementById('mTest').textContent = m.n_test;
+      document.getElementById('modelBadge').textContent = 'Model loaded ✓';
+    } else {
+      document.getElementById('modelBadge').textContent = 'Model not trained';
+    }
+  }catch(e){
+    document.getElementById('modelBadge').textContent = 'Model status unknown';
+  }
+}
+loadMetrics();
+</script>
+</body>
+</html>
