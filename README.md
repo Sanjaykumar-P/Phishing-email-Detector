@@ -5,6 +5,8 @@ HTML/CSS/JS dashboard. Upload a real `.eml` file → click **Analyze** → get a
 full report: sender, domain, SPF/DKIM/DMARC, source IP, domain authorization,
 URL risk analysis, urgency detection, and a red/green ML verdict.
 
+Live Link of my Project: https://phishing-email-detector-mt3uqur8f-sanjaykumar-ps-projects.vercel.app/
+
 ## Why this isn't literally "all one HTML file"
 
 You asked for scikit-learn to be *genuinely integrated*, not faked. scikit-learn
